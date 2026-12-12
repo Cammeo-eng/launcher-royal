@@ -92,7 +92,7 @@ fun WidgetGrid(state: LauncherState, height: Dp, modifier: Modifier = Modifier) 
             WeatherWidget(height, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            QuoteWidget(height, Modifier.weight(1f))
+            NewsWidget(state, Modifier.weight(1f), height)
             MusicWidget(state, height, Modifier.weight(1f))
         }
     }

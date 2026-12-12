@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             state.exitSalon()
+            state.editing = false
             state.closeAll()
             state.editOpen = false
         }
@@ -94,15 +96,48 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         state.lastTouch = System.currentTimeMillis()
         if (state.salonOpen) {
-            state.exitSalon()
+            if (event.action == KeyEvent.ACTION_UP) state.exitSalon()
             return true
         }
-        if (!state.drawerOpen && !state.editOpen && event.action == KeyEvent.ACTION_DOWN && event.isPrintingKey &&
-            !event.isCtrlPressed && !event.isAltPressed
-        ) {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val cmd = event.isCtrlPressed || event.isMetaPressed
+
+        // Atalhos de teclado, estilo MacBook
+        if (down && cmd) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_F -> { state.search("", landscape); return true }
+                KeyEvent.KEYCODE_A -> { state.openDrawer(focus = true); return true }
+                KeyEvent.KEYCODE_N -> { state.closeAll(); state.notificationsOpen = true; return true }
+                KeyEvent.KEYCODE_D -> { state.closeAll(); state.dayTab = 0; state.dayPanelOpen = true; return true }
+                KeyEvent.KEYCODE_E -> { state.closeAll(); state.edgeOpen = true; return true }
+                KeyEvent.KEYCODE_L -> { state.closeAll(); state.lockScreen(); return true }
+                KeyEvent.KEYCODE_SLASH -> { state.closeAll(); state.shortcutsHelpOpen = true; return true }
+                KeyEvent.KEYCODE_W -> { state.closeAll(); state.editing = false; return true }
+                in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                    state.dockApps().getOrNull(event.keyCode - KeyEvent.KEYCODE_1)?.let { state.launch(it) }
+                    return true
+                }
+            }
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_SEARCH && down) {
+            state.search("", landscape)
+            return true
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && down) {
+            state.closeAll()
+            state.editing = false
+            state.briefingOpen = false
+            return true
+        }
+
+        // Começou a digitar na tela inicial: abre a busca (Spotlight deitado, gaveta em pé)
+        val anythingOpen = state.drawerOpen || state.editOpen || state.spotlightOpen || state.dayPanelOpen ||
+            state.notificationsOpen
+        if (!anythingOpen && down && event.isPrintingKey && !cmd && !event.isAltPressed) {
             val ch = event.unicodeChar
             if (ch != 0 && !Character.isISOControl(ch) && !Character.isWhitespace(ch)) {
-                state.openDrawer(initial = String(Character.toChars(ch)), focus = true)
+                state.search(String(Character.toChars(ch)), landscape)
                 return true
             }
         }
@@ -114,10 +149,9 @@ class MainActivity : ComponentActivity() {
         // Na tela inicial o "voltar" só fecha o que estiver aberto (tratado no Compose).
         state.exitSalon()
         state.briefingOpen = false
-        if (state.drawerOpen || state.notificationsOpen || state.dayPanelOpen || state.editOpen) {
-            state.closeAll()
-            state.editOpen = false
-        }
+        state.editing = false
+        state.closeAll()
+        state.editOpen = false
     }
 
     override fun onDestroy() {

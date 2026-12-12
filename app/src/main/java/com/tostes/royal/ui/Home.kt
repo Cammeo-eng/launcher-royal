@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +36,7 @@ import com.tostes.royal.LineIcon
 import com.tostes.royal.LocalAccent
 import com.tostes.royal.Royal
 import com.tostes.royal.StatusIcons
+import androidx.compose.ui.unit.times
 import com.tostes.royal.formatDate
 import com.tostes.royal.formatTime
 import com.tostes.royal.glass
@@ -85,14 +89,31 @@ fun BigClock(now: Long, size: Int) {
 }
 
 @Composable
-fun HomeAppsGrid(state: LauncherState, badges: Set<String>, columns: Int, modifier: Modifier = Modifier) {
-    val apps = state.homeApps()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(26.dp)) {
+fun HomeAppsGrid(
+    state: LauncherState,
+    badges: Set<String>,
+    columns: Int,
+    modifier: Modifier = Modifier,
+    maxRows: Int = 3,
+    iconSize: Dp = 64.dp,
+) {
+    val apps = state.homeApps().take(columns * maxRows)
+    val drag = remember { DragState() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         apps.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { app ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AppIcon(app, state, 64.dp, showLabel = true, hasBadge = app.pkg in badges)
+                        AppIcon(
+                            app,
+                            state,
+                            iconSize,
+                            showLabel = true,
+                            hasBadge = app.pkg in badges,
+                            modifier = Modifier.reorderable(app.pkg, drag, state.editing) { from, to -> state.moveHome(from, to) },
+                            editing = state.editing,
+                            onRemove = { state.removeFromHome(app) },
+                        )
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -104,50 +125,53 @@ fun HomeAppsGrid(state: LauncherState, badges: Set<String>, columns: Int, modifi
 @Composable
 fun HomeLandscape(state: LauncherState, badges: Set<String>, widgetHeight: Dp) {
     val now by rememberNow()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(start = 48.dp, end = 48.dp, top = 28.dp),
-    ) {
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.align(Alignment.CenterStart)) { Greeting(now) }
-            SearchPill(state, Modifier.align(Alignment.Center).width(420.dp))
-            StatusIcons(Modifier.align(Alignment.CenterEnd))
-        }
-        Spacer(Modifier.height(26.dp))
-        Row {
-            Column(Modifier.width(560.dp)) {
-                BigClock(now, 104)
-                Spacer(Modifier.height(22.dp))
-                WidgetGrid(state, widgetHeight)
+    Column(Modifier.fillMaxSize()) {
+        MenuBar(state, now)
+        Column(Modifier.padding(start = 48.dp, end = 48.dp, top = 22.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Column(Modifier.width(560.dp)) {
+                    BigClock(now, 100)
+                    Spacer(Modifier.height(20.dp))
+                    WidgetGrid(state, widgetHeight)
+                }
+                Spacer(Modifier.width(40.dp))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    HomeAppsGrid(state, badges, 5, maxRows = 1, iconSize = 60.dp, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CalendarWidget(state, Modifier.weight(1f), height = widgetHeight * 2 + 16.dp)
+                        RemindersWidget(state, Modifier.weight(1f), height = widgetHeight * 2 + 16.dp)
+                    }
+                }
             }
-            Spacer(Modifier.width(56.dp))
-            HomeAppsGrid(state, badges, 4, Modifier.weight(1f).padding(top = 150.dp))
         }
     }
 }
 
 @Composable
-fun HomePortrait(state: LauncherState, badges: Set<String>, widgetHeight: Dp) {
+fun HomePortrait(state: LauncherState, badges: Set<String>, widgetHeight: Dp, roomy: Boolean) {
     val now by rememberNow()
     Column(
         Modifier
             .fillMaxSize()
-            .padding(start = 40.dp, end = 40.dp, top = 32.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 28.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Greeting(now)
             StatusIcons()
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         SearchPill(state, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(40.dp))
-        BigClock(now, 120)
         Spacer(Modifier.height(28.dp))
+        BigClock(now, if (roomy) 112 else 96)
+        Spacer(Modifier.height(22.dp))
         WidgetGrid(state, widgetHeight)
-        Spacer(Modifier.height(40.dp))
-        HomeAppsGrid(state, badges, 4)
-        Spacer(Modifier.height(32.dp))
-        FavoritesCard(state)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            CalendarWidget(state, Modifier.weight(1f), height = 256.dp)
+            RemindersWidget(state, Modifier.weight(1f), height = 256.dp, maxItems = 3)
+        }
+        Spacer(Modifier.height(26.dp))
+        HomeAppsGrid(state, badges, 5, maxRows = if (roomy) 2 else 1, iconSize = 60.dp)
     }
 }

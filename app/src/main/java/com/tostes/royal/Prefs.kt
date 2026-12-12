@@ -36,6 +36,14 @@ class Prefs(context: Context) {
         get() = sp.getString("last_briefing", "") ?: ""
         set(value) = sp.edit().putString("last_briefing", value).apply()
 
+    var libraryView: Boolean
+        get() = sp.getBoolean("library_list", false)
+        set(value) = sp.edit().putBoolean("library_list", value).apply()
+
+    var reminders: String
+        get() = sp.getString("reminders", "[]") ?: "[]"
+        set(value) = sp.edit().putString("reminders", value).apply()
+
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(value) = sp.edit().putBoolean("onboarded", value).apply()

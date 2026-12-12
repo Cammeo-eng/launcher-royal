@@ -67,11 +67,12 @@ private sealed class Slot {
  */
 @Composable
 fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier: Modifier = Modifier) {
-    val iconSize = if (landscape) 64.dp else 58.dp
-    val gap = if (landscape) 14.dp else 10.dp
-    val fixed = state.dockApps().take(if (landscape) 10 else 8)
-    val recents = state.recentApps(if (landscape) 3 else 1)
-    val shape = RoundedCornerShape(34.dp)
+    val iconSize = if (landscape) 72.dp else 62.dp
+    val gap = if (landscape) 16.dp else 10.dp
+    val fixed = state.dockApps().take(if (landscape) 9 else 7)
+    val recents = if (state.editing) emptyList() else state.recentApps(if (landscape) 2 else 1)
+    val drag = remember { DragState() }
+    val shape = RoundedCornerShape(38.dp)
     val accent = LocalAccent.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -89,6 +90,7 @@ fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier
     var lastHovered by remember { mutableStateOf(-1) }
 
     fun growthFor(index: Int): Float {
+        if (state.editing) return 0f
         val x = fingerX ?: return 0f
         val c = centers[index] ?: return 0f
         val d = abs(x - c)
@@ -137,7 +139,8 @@ fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier
         )
         Row(
             Modifier
-                .pointerInput(slots) {
+                .pointerInput(slots, state.editing) {
+                    if (state.editing) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         val startX = down.position.x
@@ -187,7 +190,7 @@ fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier
                         }
                     }
                 }
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 28.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -211,7 +214,9 @@ fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier
                         iconSize,
                         showLabel = false,
                         hasBadge = slot.app.pkg in badges,
-                        modifier = itemModifier,
+                        modifier = itemModifier.reorderable(slot.app.pkg, drag, state.editing) { from, to -> state.moveDock(from, to) },
+                        editing = state.editing,
+                        onRemove = { state.removeFromDock(slot.app) },
                     )
                     Slot.AllApps -> Box(itemModifier) { AllAppsButton(iconSize, accent) { state.openDrawer() } }
                 }

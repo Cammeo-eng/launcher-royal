@@ -38,6 +38,13 @@ class LockService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    fun screenshot(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+        } else {
+            false
+        }
+
     fun lock(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)

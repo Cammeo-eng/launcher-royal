@@ -239,6 +239,7 @@ private fun QuickControls(state: LauncherState, modifier: Modifier) {
             volume = v
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * maxVol).toInt(), 0)
         }
+        ControlGrid(state, 6, Modifier.padding(top = 6.dp))
     }
 }
 

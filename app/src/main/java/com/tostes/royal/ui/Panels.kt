@@ -70,7 +70,7 @@ fun DayPanel(state: LauncherState) {
     Box(
         Modifier
             .fillMaxHeight()
-            .widthIn(max = 460.dp)
+            .widthIn(max = 540.dp)
             .fillMaxWidth(0.86f)
             .background(Royal.NavyDeep.copy(alpha = 0.97f))
             .border(1.dp, Royal.GlassBorder)
@@ -91,38 +91,70 @@ fun DayPanel(state: LauncherState) {
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Column {
-                Text("HOJE", style = Royal.kicker(accent).copy(fontSize = 12.sp, letterSpacing = 0.24.em))
+                Text(
+                    when (state.dayTab) { 1 -> "CLIMA"; 2 -> "NOTÍCIAS"; else -> "HOJE" },
+                    style = Royal.kicker(accent).copy(fontSize = 12.sp, letterSpacing = 0.24.em),
+                )
                 Text(
                     formatDate(now),
                     style = TextStyle(fontFamily = Royal.Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, color = Royal.Ivory),
                 )
             }
-            Column(
+            // Abas: Hoje · Clima · Notícias
+            Row(
                 Modifier
                     .fillMaxWidth()
                     .glass(RoundedCornerShape(22.dp))
-                    .clickable { if (!allowed) state.ask(Manifest.permission.READ_CALENDAR) }
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Kicker("Agenda")
-                AgendaList(allowed, events, compact = false)
+                listOf("Hoje", "Clima", "Notícias").forEachIndexed { i, label ->
+                    val selected = state.dayTab == i
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .background(if (selected) Royal.Ivory else Color.Transparent, RoundedCornerShape(18.dp))
+                            .clickable { state.dayTab = i }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = Royal.body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Royal.Navy else Royal.Ivory))
+                    }
+                }
             }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .glass(RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Kicker("Frase do dia")
-                Text(
-                    quoteOfToday(),
-                    style = TextStyle(fontFamily = Royal.Serif, fontStyle = FontStyle.Italic, fontSize = 26.sp, lineHeight = 30.sp, color = Royal.Ivory),
-                )
+            when (state.dayTab) {
+                1 -> WeatherDetailView()
+                2 -> NewsView(state)
+                else -> {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .glass(RoundedCornerShape(22.dp))
+                            .clickable { if (!allowed) state.ask(Manifest.permission.READ_CALENDAR) }
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Kicker("Agenda")
+                        AgendaList(allowed, events, compact = false)
+                    }
+                    RemindersWidget(state, Modifier.fillMaxWidth(), height = 360.dp, maxItems = 8)
+                    MusicWidget(state, 150.dp, Modifier.fillMaxWidth())
+                    FavoritesCard(state)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .glass(RoundedCornerShape(22.dp))
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Kicker("Frase do dia")
+                        Text(
+                            quoteOfToday(),
+                            style = TextStyle(fontFamily = Royal.Serif, fontStyle = FontStyle.Italic, fontSize = 26.sp, lineHeight = 30.sp, color = Royal.Ivory),
+                        )
+                    }
+                }
             }
-            MusicWidget(state, 150.dp, Modifier.fillMaxWidth())
-            FavoritesCard(state)
         }
     }
 }
@@ -238,7 +270,7 @@ fun EditSheet(state: LauncherState, landscape: Boolean) {
             }
 
             Text(
-                "Gestos: ↑ todos os apps · ↓ notificações · da borda esquerda → painel do dia · pinça: esta tela · toque duplo: bloquear · deslize na barra: onda.\nNa tomada e parado por 1 minuto, o Royal vira relógio de salão. Na busca dá pra fazer contas.",
+                "Gestos: ↑ apps · ↓ notificações e controles · da borda esquerda → painel do dia · da borda direita ← ferramentas · pinça ou segurar o fundo: editar · toque duplo: bloquear · deslize na barra: onda.\nTeclado: comece a digitar para buscar · Ctrl + / mostra todos os atalhos.\nNa tomada e parado por 1 minuto, o Royal vira relógio de salão.",
                 style = Royal.small.copy(lineHeight = 18.sp),
             )
 

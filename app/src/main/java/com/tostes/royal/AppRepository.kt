@@ -25,6 +25,7 @@ data class AppEntry(
     val cls: String,
     val icon: ImageBitmap,
     val collection: AppCollection = AppCollection.Other,
+    val installed: Long = 0L,
 ) {
     val key: String get() = "$pkg/$cls"
 }
@@ -48,6 +49,12 @@ object AppRepository {
                         cls = ri.activityInfo.name,
                         icon = ri.loadIcon(pm).toImage(),
                         collection = collectionOf(ri.activityInfo.applicationInfo),
+                        installed = try {
+                            @Suppress("DEPRECATION")
+                            pm.getPackageInfo(ri.activityInfo.packageName, 0).firstInstallTime
+                        } catch (e: Exception) {
+                            0L
+                        },
                     )
                 } catch (e: Exception) {
                     null

@@ -26,10 +26,27 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     var dayPanelOpen by mutableStateOf(false)
     var editOpen by mutableStateOf(!prefs.onboarded)
 
+    /** Modo edição: ícones tremendo, arrastar para reorganizar. */
+    var editing by mutableStateOf(false)
+    var spotlightOpen by mutableStateOf(false)
+    var edgeOpen by mutableStateOf(false)
+    var shortcutsHelpOpen by mutableStateOf(false)
+    var libraryView by mutableStateOf(prefs.libraryView)
+    var libraryFilter by mutableStateOf(0)
+    var librarySort by mutableStateOf(0)
+
+    /** Aba do painel do dia: 0 Hoje, 1 Clima, 2 Notícias. */
+    var dayTab by mutableStateOf(0)
+
+    val reminders = ReminderStore(activity)
+
     var briefingOpen by mutableStateOf(false)
     var salonOpen by mutableStateOf(false)
         private set
     var collection by mutableStateOf(AppCollection.All)
+
+    /** Quando um ícone foi segurado por último (para não confundir com segurar o fundo). */
+    var lastIconLongPress = 0L
 
     /** Último toque na tela (para o modo salão). */
     var lastTouch = System.currentTimeMillis()
@@ -110,6 +127,136 @@ class LauncherState(private val activity: Activity, private val requestPermissio
         prefs.home = next
     }
 
+    // ---------- Modo edição ----------
+
+    fun moveHome(fromPkg: String, toPkg: String) {
+        val list = home.toMutableList()
+        val from = list.indexOf(fromPkg)
+        val to = list.indexOf(toPkg)
+        if (from < 0 || to < 0 || from == to) return
+        list.add(to, list.removeAt(from))
+        home = list
+        prefs.home = list
+    }
+
+    fun moveDock(fromPkg: String, toPkg: String) {
+        val list = dock.toMutableList()
+        val from = list.indexOfFirst { resolve(it) == fromPkg }
+        val to = list.indexOfFirst { resolve(it) == toPkg }
+        if (from < 0 || to < 0 || from == to) return
+        list.add(to, list.removeAt(from))
+        dock = list
+        prefs.dock = list
+    }
+
+    fun removeFromHome(app: AppEntry) {
+        home = home - app.pkg
+        prefs.home = home
+    }
+
+    fun removeFromDock(app: AppEntry) {
+        dock = dock.filter { resolve(it) != app.pkg }
+        prefs.dock = dock
+    }
+
+    fun chooseLibraryView(list: Boolean) {
+        libraryView = list
+        prefs.libraryView = list
+    }
+
+    // ---------- Atalhos dos apps (segurar o ícone) ----------
+
+    private val launcherApps by lazy { activity.getSystemService(android.content.pm.LauncherApps::class.java) }
+
+    fun shortcutsFor(app: AppEntry): List<android.content.pm.ShortcutInfo> = try {
+        if (launcherApps.hasShortcutHostPermission()) {
+            val q = android.content.pm.LauncherApps.ShortcutQuery()
+                .setPackage(app.pkg)
+                .setQueryFlags(
+                    android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                )
+            (launcherApps.getShortcuts(q, android.os.Process.myUserHandle()) ?: emptyList())
+                .filter { it.isEnabled }
+                .sortedBy { it.rank }
+                .take(4)
+        } else {
+            emptyList()
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    fun shortcutIcon(info: android.content.pm.ShortcutInfo): androidx.compose.ui.graphics.ImageBitmap? = try {
+        launcherApps.getShortcutIconDrawable(info, activity.resources.displayMetrics.densityDpi)
+            ?.let { with(AppRepository) { it.toImage(72) } }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun startShortcut(info: android.content.pm.ShortcutInfo) {
+        try {
+            launcherApps.startShortcut(info, null, null)
+            recordRecent(info.`package`)
+        } catch (e: Exception) {
+            toast("Não consegui abrir esse atalho")
+        }
+        closeAll()
+    }
+
+    // ---------- Ferramentas ----------
+
+    private var torchOn = false
+
+    fun toggleTorch(): Boolean {
+        return try {
+            val cm = activity.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            if (id == null) {
+                toast("Este tablet não tem lanterna")
+                false
+            } else {
+                torchOn = !torchOn
+                cm.setTorchMode(id, torchOn)
+                torchOn
+            }
+        } catch (e: Exception) {
+            toast("Não consegui ligar a lanterna")
+            false
+        }
+    }
+
+    fun screenshot() {
+        closeAll()
+        val service = LockService.instance
+        if (service == null) {
+            toast("Ative “Royal” em Acessibilidade para tirar print por aqui")
+            start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ service.screenshot() }, 600)
+    }
+
+    fun openFirst(vararg intents: Intent) {
+        for (i in intents) if (start(i, quiet = true)) {
+            closeAll()
+            return
+        }
+        toast("Não encontrei um app para isso")
+    }
+
+    fun openPackage(vararg pkgs: String): Boolean {
+        for (p in pkgs) {
+            val i = activity.packageManager.getLaunchIntentForPackage(p) ?: continue
+            if (start(i, quiet = true)) {
+                closeAll()
+                return true
+            }
+        }
+        return false
+    }
+
     fun appInfo(app: AppEntry) = start(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pkg}")),
     )
@@ -144,6 +291,9 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     fun ask(permission: String) = requestPermission(permission)
 
     fun openDrawer(initial: String = "", focus: Boolean = false) {
+        editing = false
+        spotlightOpen = false
+        edgeOpen = false
         notificationsOpen = false
         dayPanelOpen = false
         query = initial
@@ -152,6 +302,19 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     }
 
     /** Boletim: aparece no primeiro acesso de cada dia. */
+    fun openSpotlight(initial: String = "") {
+        closeAll()
+        editing = false
+        query = initial
+        focusSearch = true
+        spotlightOpen = true
+    }
+
+    /** Teclado acoplado e tela deitada: modo MacBook. Em pé: modo iPad. */
+    fun search(initial: String = "", landscape: Boolean) {
+        if (landscape) openSpotlight(initial) else openDrawer(initial, focus = true)
+    }
+
     fun maybeShowBriefing() {
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
         if (prefs.lastBriefing != today && prefs.onboarded) {
@@ -184,6 +347,9 @@ class LauncherState(private val activity: Activity, private val requestPermissio
 
     fun closeAll() {
         collection = AppCollection.All
+        spotlightOpen = false
+        edgeOpen = false
+        shortcutsHelpOpen = false
         drawerOpen = false
         notificationsOpen = false
         dayPanelOpen = false

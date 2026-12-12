@@ -15,6 +15,8 @@ import kotlin.math.abs
  *  ↑ deslizar para cima: todos os apps
  *  ↓ deslizar para baixo: notificações
  *  → a partir da borda esquerda: painel do dia
+ *  ← a partir da borda direita: menu Edge (ferramentas)
+ *  segurar num espaço vazio: modo edição
  *  pinça: personalizar
  *  toque duplo: bloquear
  */
@@ -22,8 +24,10 @@ fun Modifier.launcherGestures(
     onSwipeUp: () -> Unit,
     onSwipeDown: () -> Unit,
     onEdgeRight: () -> Unit,
+    onEdgeLeft: () -> Unit,
     onPinch: () -> Unit,
     onDoubleTap: () -> Unit,
+    onLongPress: () -> Unit,
 ): Modifier = this
     .pointerInput(Unit) {
         val threshold = 90.dp.toPx()
@@ -59,10 +63,12 @@ fun Modifier.launcherGestures(
                     if (dy < -threshold) onSwipeUp() else if (dy > threshold) onSwipeDown()
                 } else if (start.x < edge && dx > threshold) {
                     onEdgeRight()
+                } else if (start.x > size.width - edge && dx < -threshold) {
+                    onEdgeLeft()
                 }
             }
         }
     }
     .pointerInput(Unit) {
-        detectTapGestures(onDoubleTap = { onDoubleTap() })
+        detectTapGestures(onDoubleTap = { onDoubleTap() }, onLongPress = { onLongPress() })
     }

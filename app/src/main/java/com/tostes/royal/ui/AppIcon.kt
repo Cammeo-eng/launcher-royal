@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +58,8 @@ fun AppIcon(
     showLabel: Boolean,
     hasBadge: Boolean,
     modifier: Modifier = Modifier,
+    editing: Boolean = false,
+    onRemove: (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     var bounds by remember { mutableStateOf<Rect?>(null) }
@@ -65,10 +73,13 @@ fun AppIcon(
     )
     val accent = LocalAccent.current
 
+    val shortcuts = remember(menu) { if (menu) state.shortcutsFor(app) else emptyList() }
+
     Column(
         modifier = modifier
             .width(size + 34.dp)
             .combinedClickable(
+                enabled = !editing,
                 interactionSource = interaction,
                 indication = null,
                 onClick = {
@@ -78,6 +89,7 @@ fun AppIcon(
                     state.launch(app, r)
                 },
                 onLongClick = {
+                    state.lastIconLongPress = System.currentTimeMillis()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     menu = true
                 },
@@ -89,7 +101,8 @@ fun AppIcon(
             Modifier
                 .size(size)
                 .scale(scale)
-                .onGloballyPositioned { bounds = it.boundsInWindow() },
+                .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .wiggle(editing, app.pkg.hashCode()),
         ) {
             Image(app.icon, contentDescription = app.label, modifier = Modifier.size(size))
             if (hasBadge) {
@@ -101,7 +114,42 @@ fun AppIcon(
                         .offset(x = 3.dp, y = (-3).dp),
                 )
             }
+            if (editing && onRemove != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = (-6).dp, y = (-6).dp)
+                        .size(24.dp)
+                        .background(Royal.Ivory, CircleShape)
+                        .border(1.dp, accent, CircleShape)
+                        .clickable { onRemove() }
+                        .semantics { contentDescription = "Remover ${app.label}" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.width(10.dp).height(2.dp).background(Royal.Navy))
+                }
+            }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                shortcuts.forEach { sc ->
+                    DropdownMenuItem(
+                        text = { Text(sc.shortLabel?.toString() ?: "", style = Royal.body.copy(fontSize = 14.sp)) },
+                        leadingIcon = {
+                            val ic = remember(sc.id) { state.shortcutIcon(sc) }
+                            if (ic != null) Image(ic, null, Modifier.size(22.dp))
+                        },
+                        onClick = {
+                            menu = false
+                            state.startShortcut(sc)
+                        },
+                    )
+                }
+                if (shortcuts.isNotEmpty()) {
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.25f)))
+                }
+                MenuItem("Editar tela inicial") {
+                    menu = false
+                    state.editing = true
+                }
                 MenuItem(if (state.isInDock(app)) "Tirar da barra" else "Fixar na barra") {
                     menu = false
                     state.toggleDock(app)
