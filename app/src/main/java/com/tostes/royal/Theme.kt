@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -54,3 +55,21 @@ val LocalAccent = compositionLocalOf { Color(0xFFC9A96E) }
 
 fun Modifier.glass(shape: Shape, fill: Color = Royal.GlassFill): Modifier =
     this.clip(shape).background(fill).border(1.dp, Royal.GlassBorder, shape)
+
+/** Curva das transições: começa firme e assenta devagar, sem quique (efeito "cortina"). */
+val CurtainEasing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+/** Filete dourado fininho por dentro da borda, como cartão impresso em gráfica antiga. */
+fun Modifier.filete(corner: androidx.compose.ui.unit.Dp, color: Color, inset: androidx.compose.ui.unit.Dp = 5.dp): Modifier =
+    this.drawWithContent {
+        drawContent()
+        val i = inset.toPx()
+        val r = (corner.toPx() - i).coerceAtLeast(0f)
+        drawRoundRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(i, i),
+            size = androidx.compose.ui.geometry.Size(size.width - 2 * i, size.height - 2 * i),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8.dp.toPx()),
+        )
+    }

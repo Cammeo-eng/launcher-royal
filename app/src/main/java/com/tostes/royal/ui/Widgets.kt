@@ -53,6 +53,7 @@ import com.tostes.royal.Royal
 import com.tostes.royal.Weather
 import com.tostes.royal.WeatherSource
 import com.tostes.royal.glass
+import com.tostes.royal.filete
 import com.tostes.royal.quoteOfToday
 import kotlinx.coroutines.delay
 
@@ -68,6 +69,7 @@ fun WidgetCard(
     var m = modifier
         .height(height)
         .glass(widgetShape)
+        .filete(22.dp, LocalAccent.current.copy(alpha = 0.22f))
     if (onClick != null) m = m.clickable(onClick = onClick)
     Column(
         m.padding(horizontal = 18.dp, vertical = 16.dp),

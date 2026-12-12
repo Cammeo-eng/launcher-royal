@@ -6,6 +6,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -22,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,14 +32,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import com.tostes.royal.CurtainEasing
 import com.tostes.royal.LauncherState
 import com.tostes.royal.LocalAccent
 import com.tostes.royal.NotificationService
 import com.tostes.royal.Royal
+import com.tostes.royal.rememberBattery
+import com.tostes.royal.rememberNow
+import kotlinx.coroutines.delay
+import java.util.Calendar
+
+private fun <T> curtain(ms: Int) = tween<T>(ms, easing = CurtainEasing)
 
 @Composable
 fun LauncherRoot(state: LauncherState) {
@@ -46,6 +58,20 @@ fun LauncherRoot(state: LauncherState) {
     val haptics = LocalHapticFeedback.current
     val notifications by NotificationService.items.collectAsState()
     val badges = notifications.map { it.packageName }.toSet()
+    val now by rememberNow()
+    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    val phase = phaseFor(hour)
+    val (_, charging) = rememberBattery()
+
+    // Relógio de salão: na tomada, na tela inicial e sem toques por 1 minuto.
+    LaunchedEffect(charging) {
+        while (charging) {
+            delay(5_000L)
+            val idle = System.currentTimeMillis() - state.lastTouch
+            val busy = state.drawerOpen || state.notificationsOpen || state.dayPanelOpen || state.editOpen
+            if (idle > 60_000L && !busy && !state.salonOpen) state.enterSalon()
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -57,8 +83,21 @@ fun LauncherRoot(state: LauncherState) {
         ),
     ) {
         CompositionLocalProvider(LocalAccent provides accent) {
-            Box(Modifier.fillMaxSize().background(base)) {
-                RoyalBackground(base, accent, landscape)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(base)
+                    // Qualquer toque conta como "em uso" (só observa, não interfere).
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                state.lastTouch = System.currentTimeMillis()
+                            }
+                        }
+                    },
+            ) {
+                RoyalBackground(base, accent, landscape, phase)
 
                 BoxWithConstraints(
                     Modifier
@@ -89,7 +128,7 @@ fun LauncherRoot(state: LauncherState) {
                     } else {
                         150.dp
                     }
-                    Crossfade(targetState = landscape, animationSpec = tween(350), label = "orientation") { isLandscape ->
+                    Crossfade(targetState = landscape, animationSpec = curtain(500), label = "orientation") { isLandscape ->
                         Box(Modifier.fillMaxSize()) {
                             if (isLandscape) {
                                 HomeLandscape(state, badges, widgetHeight)
@@ -109,14 +148,24 @@ fun LauncherRoot(state: LauncherState) {
                     }
                 }
 
+                // Boletim do dia
+                AnimatedVisibility(
+                    visible = state.briefingOpen && !state.drawerOpen && !state.notificationsOpen && !state.editOpen,
+                    enter = fadeIn(curtain(700)) + scaleIn(curtain(700), initialScale = 0.96f),
+                    exit = fadeOut(curtain(450)) + scaleOut(curtain(450), targetScale = 0.98f),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    BriefingCard(state)
+                }
+
                 // Todos os apps
                 AnimatedVisibility(
                     visible = state.drawerOpen,
-                    enter = slideInVertically(tween(320)) { it / 5 } + fadeIn(tween(260)),
-                    exit = slideOutVertically(tween(260)) { it / 5 } + fadeOut(tween(200)),
+                    enter = slideInVertically(curtain(520)) { it / 6 } + fadeIn(curtain(420)),
+                    exit = slideOutVertically(curtain(380)) { it / 6 } + fadeOut(curtain(300)),
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        RoyalBackground(base, accent, landscape)
+                        RoyalBackground(base, accent, landscape, phase)
                         AppDrawer(state, landscape, badges)
                     }
                 }
@@ -124,8 +173,8 @@ fun LauncherRoot(state: LauncherState) {
                 // Notificações
                 AnimatedVisibility(
                     visible = state.notificationsOpen,
-                    enter = slideInVertically(tween(320)) { -it / 5 } + fadeIn(tween(260)),
-                    exit = slideOutVertically(tween(260)) { -it / 5 } + fadeOut(tween(200)),
+                    enter = slideInVertically(curtain(520)) { -it / 6 } + fadeIn(curtain(420)),
+                    exit = slideOutVertically(curtain(380)) { -it / 6 } + fadeOut(curtain(300)),
                 ) {
                     Box(Modifier.fillMaxSize().background(Royal.NavyDeep.copy(alpha = 0.97f))) {
                         NotificationCenter(state, landscape)
@@ -135,8 +184,8 @@ fun LauncherRoot(state: LauncherState) {
                 // Painel do dia
                 AnimatedVisibility(
                     visible = state.dayPanelOpen,
-                    enter = fadeIn(tween(220)),
-                    exit = fadeOut(tween(200)),
+                    enter = fadeIn(curtain(400)),
+                    exit = fadeOut(curtain(300)),
                 ) {
                     Box(
                         Modifier
@@ -149,14 +198,26 @@ fun LauncherRoot(state: LauncherState) {
                 }
                 AnimatedVisibility(
                     visible = state.dayPanelOpen,
-                    enter = slideInHorizontally(tween(320)) { -it },
-                    exit = slideOutHorizontally(tween(260)) { -it },
+                    enter = slideInHorizontally(curtain(520)) { -it },
+                    exit = slideOutHorizontally(curtain(380)) { -it },
                 ) {
                     DayPanel(state)
                 }
 
                 if (state.editOpen) {
                     EditSheet(state, landscape)
+                }
+
+                // Luz de velas, das 22h às 5h
+                CandleLight(phase == DayPhase.Night && !state.salonOpen)
+
+                // Relógio de salão
+                AnimatedVisibility(
+                    visible = state.salonOpen,
+                    enter = fadeIn(tween(1400)),
+                    exit = fadeOut(tween(500)),
+                ) {
+                    SalonScreen(state)
                 }
             }
         }

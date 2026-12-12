@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import com.tostes.royal.AgendaSource
+import com.tostes.royal.ContactsSource
 import com.tostes.royal.Config
 import com.tostes.royal.Icons
 import com.tostes.royal.LauncherState
@@ -121,6 +122,7 @@ fun DayPanel(state: LauncherState) {
                 )
             }
             MusicWidget(state, 150.dp, Modifier.fillMaxWidth())
+            FavoritesCard(state)
         }
     }
 }
@@ -213,6 +215,11 @@ fun EditSheet(state: LauncherState, landscape: Boolean) {
                     AgendaSource.hasPermission(context),
                 ) { state.ask(Manifest.permission.READ_CALENDAR) }
                 PermissionRow(
+                    "Contatos favoritos",
+                    "Favoritos em monograma e contatos na busca",
+                    ContactsSource.hasPermission(context),
+                ) { state.ask(Manifest.permission.READ_CONTACTS) }
+                PermissionRow(
                     "Brilho e rotação",
                     "Controles rápidos da central",
                     Settings.System.canWrite(context),
@@ -231,7 +238,7 @@ fun EditSheet(state: LauncherState, landscape: Boolean) {
             }
 
             Text(
-                "Gestos: ↑ todos os apps · ↓ notificações · da borda esquerda → painel do dia · pinça: esta tela · toque duplo: bloquear",
+                "Gestos: ↑ todos os apps · ↓ notificações · da borda esquerda → painel do dia · pinça: esta tela · toque duplo: bloquear · deslize na barra: onda.\nNa tomada e parado por 1 minuto, o Royal vira relógio de salão. Na busca dá pra fazer contas.",
                 style = Royal.small.copy(lineHeight = 18.sp),
             )
 

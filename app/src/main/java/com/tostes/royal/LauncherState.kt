@@ -26,6 +26,14 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     var dayPanelOpen by mutableStateOf(false)
     var editOpen by mutableStateOf(!prefs.onboarded)
 
+    var briefingOpen by mutableStateOf(false)
+    var salonOpen by mutableStateOf(false)
+        private set
+    var collection by mutableStateOf(AppCollection.All)
+
+    /** Último toque na tela (para o modo salão). */
+    var lastTouch = System.currentTimeMillis()
+
     var query by mutableStateOf("")
     var focusSearch by mutableStateOf(false)
 
@@ -143,7 +151,39 @@ class LauncherState(private val activity: Activity, private val requestPermissio
         drawerOpen = true
     }
 
+    /** Boletim: aparece no primeiro acesso de cada dia. */
+    fun maybeShowBriefing() {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+        if (prefs.lastBriefing != today && prefs.onboarded) {
+            prefs.lastBriefing = today
+            briefingOpen = true
+        }
+    }
+
+    /** Relógio de salão: tela acesa com brilho baixo enquanto carrega. */
+    fun enterSalon() {
+        if (salonOpen) return
+        closeAll()
+        briefingOpen = false
+        salonOpen = true
+        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lp = activity.window.attributes
+        lp.screenBrightness = 0.18f
+        activity.window.attributes = lp
+    }
+
+    fun exitSalon() {
+        if (!salonOpen) return
+        salonOpen = false
+        lastTouch = System.currentTimeMillis()
+        activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lp = activity.window.attributes
+        lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        activity.window.attributes = lp
+    }
+
     fun closeAll() {
+        collection = AppCollection.All
         drawerOpen = false
         notificationsOpen = false
         dayPanelOpen = false

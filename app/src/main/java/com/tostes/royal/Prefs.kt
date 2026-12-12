@@ -32,6 +32,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("black_bg", false)
         set(value) = sp.edit().putBoolean("black_bg", value).apply()
 
+    var lastBriefing: String
+        get() = sp.getString("last_briefing", "") ?: ""
+        set(value) = sp.edit().putString("last_briefing", value).apply()
+
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(value) = sp.edit().putBoolean("onboarded", value).apply()

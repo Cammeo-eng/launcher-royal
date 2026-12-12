@@ -234,7 +234,7 @@ fun Dock(state: LauncherState, landscape: Boolean, badges: Set<String>, modifier
 
 @Composable
 private fun AllAppsButton(size: Dp, accent: Color, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(size * 0.28f)
+    val shape = RoundedCornerShape(size * 0.235f)
     Column(
         Modifier
             .size(size)

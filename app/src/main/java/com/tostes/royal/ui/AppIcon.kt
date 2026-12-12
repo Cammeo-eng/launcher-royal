@@ -93,13 +93,12 @@ fun AppIcon(
         ) {
             Image(app.icon, contentDescription = app.label, modifier = Modifier.size(size))
             if (hasBadge) {
-                Box(
+                WaxSeal(
+                    accent,
+                    13.dp,
                     Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(12.dp)
-                        .background(accent, CircleShape)
-                        .border(2.dp, Royal.Navy, CircleShape),
+                        .offset(x = 3.dp, y = (-3).dp),
                 )
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

@@ -3,6 +3,12 @@ package com.tostes.royal
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
@@ -18,6 +24,7 @@ data class AppEntry(
     val pkg: String,
     val cls: String,
     val icon: ImageBitmap,
+    val collection: AppCollection = AppCollection.Other,
 ) {
     val key: String get() = "$pkg/$cls"
 }
@@ -40,6 +47,7 @@ object AppRepository {
                         pkg = ri.activityInfo.packageName,
                         cls = ri.activityInfo.name,
                         icon = ri.loadIcon(pm).toImage(),
+                        collection = collectionOf(ri.activityInfo.applicationInfo),
                     )
                 } catch (e: Exception) {
                     null
@@ -49,7 +57,29 @@ object AppRepository {
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
 
-    fun Drawable.toImage(px: Int = ICON_PX): ImageBitmap = toBitmap(px, px).asImageBitmap()
+    /** Cantos do quadrado suavizado dos ícones (fração do tamanho). */
+    const val ICON_CORNER = 0.235f
+
+    /**
+     * Ícone original do app num quadrado de cantos suavizados (estilo iPad),
+     * em vez da máscara redonda do sistema. Ícones antigos (não adaptativos) ficam como são.
+     */
+    fun Drawable.toImage(px: Int = ICON_PX): ImageBitmap {
+        if (this is AdaptiveIconDrawable) {
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val r = px * ICON_CORNER
+            val clip = Path().apply { addRoundRect(RectF(0f, 0f, px.toFloat(), px.toFloat()), r, r, Path.Direction.CW) }
+            canvas.clipPath(clip)
+            // As camadas adaptativas têm 108dp, das quais só os 72dp do meio aparecem.
+            val extra = (px * 0.25f).toInt()
+            val bounds = Rect(-extra, -extra, px + extra, px + extra)
+            background?.let { it.bounds = bounds; it.draw(canvas) } ?: canvas.drawColor(android.graphics.Color.WHITE)
+            foreground?.let { it.bounds = bounds; it.draw(canvas) }
+            return bmp.asImageBitmap()
+        }
+        return toBitmap(px, px).asImageBitmap()
+    }
 
     fun cameraPackage(context: Context): String? {
         val pm = context.packageManager

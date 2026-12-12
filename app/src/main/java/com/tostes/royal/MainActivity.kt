@@ -64,11 +64,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hideStatusBar()
         state.resumeTick++
+        state.lastTouch = System.currentTimeMillis()
         state.media.start()
+        state.maybeShowBriefing()
     }
 
     override fun onPause() {
         super.onPause()
+        state.exitSalon()
         state.media.stop()
     }
 
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            state.exitSalon()
             state.closeAll()
             state.editOpen = false
         }
@@ -88,6 +92,11 @@ class MainActivity : ComponentActivity() {
 
     /** Com o teclado do tablet: começou a digitar na tela inicial, abre a busca. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        state.lastTouch = System.currentTimeMillis()
+        if (state.salonOpen) {
+            state.exitSalon()
+            return true
+        }
         if (!state.drawerOpen && !state.editOpen && event.action == KeyEvent.ACTION_DOWN && event.isPrintingKey &&
             !event.isCtrlPressed && !event.isAltPressed
         ) {
@@ -103,6 +112,8 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         // Na tela inicial o "voltar" só fecha o que estiver aberto (tratado no Compose).
+        state.exitSalon()
+        state.briefingOpen = false
         if (state.drawerOpen || state.notificationsOpen || state.dayPanelOpen || state.editOpen) {
             state.closeAll()
             state.editOpen = false

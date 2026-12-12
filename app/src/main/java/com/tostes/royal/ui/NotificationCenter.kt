@@ -67,6 +67,7 @@ import com.tostes.royal.StatusIcons
 import com.tostes.royal.formatDate
 import com.tostes.royal.formatTime
 import com.tostes.royal.glass
+import com.tostes.royal.filete
 import com.tostes.royal.rememberBluetooth
 import com.tostes.royal.rememberNow
 import com.tostes.royal.rememberWifi
@@ -345,8 +346,16 @@ private fun NotificationList(
                 state.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
             items.isEmpty() -> InfoCard("Tudo em dia. Nenhuma notificação.", null)
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(items, key = { it.key }) { sbn -> NotificationCard(state, sbn) }
+            else -> {
+                // Como correspondência: agrupa por remetente (app + título).
+                val groups = items
+                    .groupBy { it.packageName + "|" + (it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "") }
+                    .values
+                    .map { list -> list.maxBy { it.postTime } to list }
+                    .sortedByDescending { it.first.postTime }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(groups, key = { it.first.key }) { (latest, all) -> NotificationCard(state, latest, all) }
+                }
             }
         }
     }
@@ -374,7 +383,7 @@ private fun relativeTime(post: Long): String {
 }
 
 @Composable
-private fun NotificationCard(state: LauncherState, sbn: StatusBarNotification) {
+private fun NotificationCard(state: LauncherState, sbn: StatusBarNotification, all: List<StatusBarNotification>) {
     val context = state.context
     val extras = sbn.notification.extras
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -387,6 +396,7 @@ private fun NotificationCard(state: LauncherState, sbn: StatusBarNotification) {
         Modifier
             .fillMaxWidth()
             .glass(RoundedCornerShape(20.dp))
+            .filete(20.dp, LocalAccent.current.copy(alpha = 0.18f))
             .clickable { openNotification(state, sbn) }
             .padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -407,13 +417,20 @@ private fun NotificationCard(state: LauncherState, sbn: StatusBarNotification) {
             if (text.isNotBlank()) {
                 Text(text, style = Royal.body.copy(color = Royal.IvoryMuted), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
+            if (all.size > 1) {
+                val accent = LocalAccent.current
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WaxSeal(accent, 11.dp)
+                    Text("${all.size} mensagens", style = Royal.small.copy(color = accent))
+                }
+            }
         }
-        if (sbn.isClearable) {
+        if (all.any { it.isClearable }) {
             Box(
                 Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable { NotificationService.instance?.dismiss(sbn.key) }
+                    .clickable { all.filter { it.isClearable }.forEach { NotificationService.instance?.dismiss(it.key) } }
                     .semantics { contentDescription = "Dispensar" },
                 contentAlignment = Alignment.Center,
             ) { LineIcon(Icons.Close, Royal.IvoryDim, 14.dp) }

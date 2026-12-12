@@ -49,6 +49,18 @@ import com.tostes.royal.LineIcon
 import com.tostes.royal.LocalAccent
 import com.tostes.royal.Royal
 import com.tostes.royal.glass
+import com.tostes.royal.filete
+import com.tostes.royal.AppCollection
+import com.tostes.royal.Calc
+import com.tostes.royal.Contact
+import com.tostes.royal.ContactsSource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import java.text.Normalizer
 
 private fun String.plain(): String =
@@ -61,7 +73,18 @@ fun AppDrawer(state: LauncherState, landscape: Boolean, badges: Set<String>) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     val q = state.query.trim().plain()
-    val list = if (q.isEmpty()) state.apps else state.apps.filter { it.label.plain().contains(q) }
+    val byCollection = if (state.collection == AppCollection.All) state.apps else state.apps.filter { it.collection == state.collection }
+    val list = if (q.isEmpty()) byCollection else state.apps.filter { it.label.plain().contains(q) }
+    val available = remember(state.apps) {
+        listOf(AppCollection.All) + AppCollection.values().filter { c -> c != AppCollection.All && state.apps.any { it.collection == c } }
+    }
+    val calc = remember(state.query) { Calc.evaluate(state.query) }
+    var contacts by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    val context = state.context
+    LaunchedEffect(state.query) {
+        delay(150)
+        contacts = if (state.query.trim().length >= 2 && calc == null) ContactsSource.search(context, state.query.trim()) else emptyList()
+    }
     val hPad = if (landscape) 96.dp else 48.dp
 
     // Puxar a lista para baixo quando ela já está no topo fecha a gaveta.
@@ -167,7 +190,71 @@ fun AppDrawer(state: LauncherState, landscape: Boolean, badges: Set<String>) {
                 .background(accent.copy(alpha = 0.28f)),
         )
 
-        if (list.isEmpty() && state.query.isNotBlank()) {
+        if (state.query.isBlank() && available.size > 2) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = hPad)
+                    .padding(top = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                available.forEach { c ->
+                    val selected = state.collection == c
+                    val shape = RoundedCornerShape(20.dp)
+                    Box(
+                        (if (selected) Modifier.background(Royal.Ivory, shape).border(1.dp, accent, shape) else Modifier.glass(shape))
+                            .clickable { state.collection = c }
+                            .padding(horizontal = 18.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            c.title,
+                            style = TextStyle(
+                                fontFamily = Royal.Serif,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 17.sp,
+                                color = if (selected) Royal.Navy else Royal.Ivory,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (calc != null) {
+            Row(
+                Modifier
+                    .padding(horizontal = hPad)
+                    .padding(top = 24.dp)
+                    .glass(RoundedCornerShape(22.dp))
+                    .filete(22.dp, accent.copy(alpha = 0.25f))
+                    .clickable {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Resultado", calc))
+                        state.toast("Resultado copiado")
+                    }
+                    .padding(horizontal = 26.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text("=", style = TextStyle(fontFamily = Royal.Serif, fontSize = 34.sp, color = accent))
+                Text(calc, style = TextStyle(fontFamily = Royal.Serif, fontWeight = FontWeight.Medium, fontSize = 40.sp, color = Royal.Ivory))
+                Text("TOQUE PARA COPIAR", style = Royal.kicker(Royal.IvoryDim))
+            }
+        }
+
+        if (contacts.isNotEmpty()) {
+            Row(
+                Modifier
+                    .padding(horizontal = hPad)
+                    .padding(top = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                contacts.forEach { ContactBubble(it, state, 52) }
+            }
+        }
+
+        if (list.isEmpty() && state.query.isNotBlank() && calc == null) {
             Row(
                 Modifier
                     .padding(horizontal = hPad, vertical = 40.dp)

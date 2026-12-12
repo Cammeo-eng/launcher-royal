@@ -43,17 +43,7 @@ import com.tostes.royal.rememberNow
 fun Greeting(now: Long) {
     val accent = LocalAccent.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .border(1.dp, accent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                Config.OWNER_NAME.take(1),
-                style = TextStyle(fontFamily = Royal.Serif, fontSize = 22.sp, color = accent),
-            )
-        }
+        Crest(Config.OWNER_NAME.take(1), accent, 46.dp)
         Text(greeting(now).uppercase(), style = Royal.kicker(accent).copy(fontSize = 12.sp, letterSpacing = 0.22.em))
     }
 }
@@ -157,5 +147,7 @@ fun HomePortrait(state: LauncherState, badges: Set<String>, widgetHeight: Dp) {
         WidgetGrid(state, widgetHeight)
         Spacer(Modifier.height(40.dp))
         HomeAppsGrid(state, badges, 4)
+        Spacer(Modifier.height(32.dp))
+        FavoritesCard(state)
     }
 }
