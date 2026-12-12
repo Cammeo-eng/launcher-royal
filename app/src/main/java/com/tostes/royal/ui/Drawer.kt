@@ -73,11 +73,7 @@ fun AppDrawer(state: LauncherState, landscape: Boolean, badges: Set<String>) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     val q = state.query.trim().plain()
-    val byCollection = if (state.collection == AppCollection.All) state.apps else state.apps.filter { it.collection == state.collection }
-    val list = if (q.isEmpty()) byCollection else state.apps.filter { it.label.plain().contains(q) }
-    val available = remember(state.apps) {
-        listOf(AppCollection.All) + AppCollection.values().filter { c -> c != AppCollection.All && state.apps.any { it.collection == c } }
-    }
+    val list = if (q.isEmpty()) state.apps else state.apps.filter { it.label.plain().contains(q) }
     val calc = remember(state.query) { Calc.evaluate(state.query) }
     var contacts by remember { mutableStateOf<List<Contact>>(emptyList()) }
     val context = state.context
@@ -189,37 +185,6 @@ fun AppDrawer(state: LauncherState, landscape: Boolean, badges: Set<String>) {
                 .height(1.dp)
                 .background(accent.copy(alpha = 0.28f)),
         )
-
-        if (state.query.isBlank() && available.size > 2) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = hPad)
-                    .padding(top = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                available.forEach { c ->
-                    val selected = state.collection == c
-                    val shape = RoundedCornerShape(20.dp)
-                    Box(
-                        (if (selected) Modifier.background(Royal.Ivory, shape).border(1.dp, accent, shape) else Modifier.glass(shape))
-                            .clickable { state.collection = c }
-                            .padding(horizontal = 18.dp, vertical = 9.dp),
-                    ) {
-                        Text(
-                            c.title,
-                            style = TextStyle(
-                                fontFamily = Royal.Serif,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 17.sp,
-                                color = if (selected) Royal.Navy else Royal.Ivory,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
 
         if (calc != null) {
             Row(
