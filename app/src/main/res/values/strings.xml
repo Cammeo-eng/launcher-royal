@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Royal</string>
+    <string name="lock_service_label">Royal — toque duplo para bloquear</string>
+    <string name="lock_service_description">Permite que o launcher Royal apague e bloqueie a tela quando você toca duas vezes num espaço vazio da tela inicial. O Royal não lê nem guarda nada do que aparece na tela.</string>
+</resources>

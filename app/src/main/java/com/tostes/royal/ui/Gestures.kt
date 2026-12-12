@@ -1,0 +1,68 @@
+package com.tostes.royal.ui
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+
+/**
+ * Gestos da tela inicial:
+ *  ↑ deslizar para cima: todos os apps
+ *  ↓ deslizar para baixo: notificações
+ *  → a partir da borda esquerda: painel do dia
+ *  pinça: personalizar
+ *  toque duplo: bloquear
+ */
+fun Modifier.launcherGestures(
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
+    onEdgeRight: () -> Unit,
+    onPinch: () -> Unit,
+    onDoubleTap: () -> Unit,
+): Modifier = this
+    .pointerInput(Unit) {
+        val threshold = 90.dp.toPx()
+        val edge = 36.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val start = down.position
+            var total = Offset.Zero
+            var startDistance = -1f
+            var multi = false
+            var pinched = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) break
+                if (pressed.size >= 2) {
+                    multi = true
+                    val d = (pressed[0].position - pressed[1].position).getDistance()
+                    if (startDistance < 0f) {
+                        startDistance = d
+                    } else if (!pinched && d < startDistance * 0.7f) {
+                        pinched = true
+                        onPinch()
+                    }
+                } else if (!multi) {
+                    total += pressed[0].positionChange()
+                }
+            }
+            if (!multi) {
+                val dx = total.x
+                val dy = total.y
+                if (abs(dy) > abs(dx) * 1.3f) {
+                    if (dy < -threshold) onSwipeUp() else if (dy > threshold) onSwipeDown()
+                } else if (start.x < edge && dx > threshold) {
+                    onEdgeRight()
+                }
+            }
+        }
+    }
+    .pointerInput(Unit) {
+        detectTapGestures(onDoubleTap = { onDoubleTap() })
+    }
