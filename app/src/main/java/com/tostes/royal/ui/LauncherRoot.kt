@@ -85,7 +85,7 @@ fun LauncherRoot(state: LauncherState) {
                 ) {
                     // Ajusta a altura dos widgets ao espaço real da tela.
                     val widgetHeight = if (landscape) {
-                        ((maxHeight - 440.dp) / 2).coerceIn(120.dp, 160.dp)
+                        ((maxHeight - 460.dp) / 2).coerceIn(120.dp, 160.dp)
                     } else {
                         150.dp
                     }
