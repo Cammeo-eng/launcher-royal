@@ -153,40 +153,19 @@ fun LauncherRoot(state: LauncherState) {
                     val roomy = maxHeight >= 1250.dp
                     Crossfade(targetState = landscape, animationSpec = curtain(500), label = "orientation") { isLandscape ->
                         Box(Modifier.fillMaxSize()) {
-                            // Páginas: tela inicial e painel de widgets (deslize para o lado)
-                            val pager = rememberPagerState(initialPage = state.page) { 2 }
-                            LaunchedEffect(pager.currentPage) { state.page = pager.currentPage }
-                            LaunchedEffect(state.pageRequest) {
-                                if (state.pageRequest >= 0) {
-                                    pager.animateScrollToPage(state.pageRequest, animationSpec = curtain(520))
-                                    state.pageRequest = -1
-                                }
+                            if (isLandscape) {
+                                HomeLandscape(state, badges, widgetHeight)
+                            } else {
+                                HomePortrait(state, badges, widgetHeight, roomy)
                             }
-                            HorizontalPager(
-                                state = pager,
-                                modifier = Modifier.fillMaxSize(),
-                                beyondViewportPageCount = 1,
-                                key = { it },
-                            ) { page ->
-                                if (page == 0) {
-                                    if (isLandscape) {
-                                        HomeLandscape(state, badges, widgetHeight)
-                                    } else {
-                                        HomePortrait(state, badges, widgetHeight, roomy)
-                                    }
-                                } else {
-                                    WidgetBoard(state, isLandscape)
-                                }
+                            // Alça do menu Edge: um filete dourado na borda direita
+                            EdgeHandle(
+                                visible = !state.editing,
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                state.edgeOpen = true
                             }
-                            PageDots(
-                                current = pager.currentPage,
-                                count = 2,
-                                accent = accent,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(bottom = if (isLandscape) 136.dp else 124.dp),
-                            ) { state.pageRequest = it }
                             Dock(
                                 state,
                                 isLandscape,

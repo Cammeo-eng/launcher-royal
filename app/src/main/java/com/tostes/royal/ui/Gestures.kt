@@ -33,7 +33,7 @@ fun Modifier.launcherGestures(
 ): Modifier = this
     .pointerInput(Unit) {
         val threshold = 90.dp.toPx()
-        val edge = 36.dp.toPx()
+        val edge = 44.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val start = down.position

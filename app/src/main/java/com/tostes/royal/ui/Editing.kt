@@ -162,7 +162,6 @@ fun EditBar(state: LauncherState, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EditBarButton("Adicionar apps", false) { state.openDrawer() }
-        EditBarButton("Widgets", false) { state.widgetPickerOpen = true }
         EditBarButton("Personalizar", false) { state.editOpen = true }
         Box(
             Modifier

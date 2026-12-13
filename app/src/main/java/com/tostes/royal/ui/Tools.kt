@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -203,5 +205,42 @@ fun ControlGrid(state: LauncherState, columns: Int, modifier: Modifier = Modifie
                 }
             }
         }
+    }
+}
+
+/**
+ * Alça do menu Edge: um filete dourado discreto no meio da borda direita.
+ * Toque nela ou deslize a partir dela para a esquerda.
+ */
+@Composable
+fun EdgeHandle(visible: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    if (!visible) return
+    val accent = LocalAccent.current
+    var dragged = 0f
+    Box(
+        modifier
+            .width(28.dp)
+            .height(150.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen() }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        dragged += amount
+                    },
+                    onDragEnd = { if (dragged < -20f) onOpen() },
+                )
+            }
+            .semantics { contentDescription = "Abrir ferramentas" },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            Modifier
+                .padding(end = 5.dp)
+                .width(4.dp)
+                .height(64.dp)
+                .background(accent.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+        )
     }
 }
