@@ -138,7 +138,7 @@ class LauncherState(
     fun toggleHome(app: AppEntry) {
         folders.values.firstOrNull { app.pkg in it.apps }?.let {
             removeFromFolder(it.id, app.pkg)
-            setHome(home - app.pkg)
+            updateHome(home - app.pkg)
             return
         }
         val next = if (isOnHome(app)) home - app.pkg else (home + app.pkg).take(15)
@@ -171,7 +171,7 @@ class LauncherState(
         activity.getSharedPreferences("royal", 0).edit().putString("folders", o.toString()).apply()
     }
 
-    private fun setHome(list: List<String>) {
+    private fun updateHome(list: List<String>) {
         home = list
         prefs.home = list
     }
@@ -184,12 +184,12 @@ class LauncherState(
         val target = folderOf(targetToken)
         if (target != null) {
             saveFolders(folders + (target.id to target.copy(apps = target.apps + fromToken)))
-            setHome(home - fromToken)
+            updateHome(home - fromToken)
         } else {
             val id = System.currentTimeMillis().toString(36)
             val name = suggestFolderName(listOf(targetToken, fromToken))
             saveFolders(folders + (id to Folder(id, name, listOf(targetToken, fromToken))))
-            setHome(home.map { if (it == targetToken) "folder:$id" else it } - fromToken)
+            updateHome(home.map { if (it == targetToken) "folder:$id" else it } - fromToken)
         }
     }
 
@@ -210,11 +210,11 @@ class LauncherState(
         val idx = home.indexOf(token)
         if (rest.size >= 2) {
             saveFolders(folders + (id to f.copy(apps = rest)))
-            setHome(home.toMutableList().apply { add((idx + 1).coerceIn(0, size), pkg) })
+            updateHome(home.toMutableList().apply { add((idx + 1).coerceIn(0, size), pkg) })
         } else {
             // Pasta com um app só deixa de existir
             saveFolders(folders - id)
-            setHome(home.flatMap { if (it == token) rest + pkg else listOf(it) })
+            updateHome(home.flatMap { if (it == token) rest + pkg else listOf(it) })
             openFolderId = null
         }
     }
