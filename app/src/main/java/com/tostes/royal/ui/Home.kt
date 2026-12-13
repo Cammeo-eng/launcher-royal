@@ -97,23 +97,43 @@ fun HomeAppsGrid(
     maxRows: Int = 3,
     iconSize: Dp = 64.dp,
 ) {
-    val apps = state.homeApps().take(columns * maxRows)
+    // Itens da tela inicial: apps e pastas ("folder:id")
+    val tokens = state.home.filter { t -> state.folderOf(t) != null || state.appFor(t) != null }.take(columns * maxRows)
     val drag = remember { DragState() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        apps.chunked(columns).forEach { row ->
+        tokens.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
-                row.forEach { app ->
+                row.forEach { token ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AppIcon(
-                            app,
-                            state,
-                            iconSize,
-                            showLabel = true,
-                            hasBadge = app.pkg in badges,
-                            modifier = Modifier.reorderable(app.pkg, drag, state.editing) { from, to -> state.moveHome(from, to) },
-                            editing = state.editing,
-                            onRemove = { state.removeFromHome(app) },
-                        )
+                        val dragMod = Modifier.reorderable(
+                            token,
+                            drag,
+                            state.editing,
+                            onDrop = { from, to -> state.mergeOnHome(from, to) },
+                        ) { from, to -> state.moveHome(from, to) }
+                        val folder = state.folderOf(token)
+                        if (folder != null) {
+                            FolderIcon(
+                                folder,
+                                state,
+                                iconSize,
+                                hasBadge = folder.apps.any { it in badges },
+                                modifier = dragMod,
+                                editing = state.editing,
+                            )
+                        } else {
+                            val app = state.appFor(token) ?: return@Box
+                            AppIcon(
+                                app,
+                                state,
+                                iconSize,
+                                showLabel = true,
+                                hasBadge = app.pkg in badges,
+                                modifier = dragMod,
+                                editing = state.editing,
+                                onRemove = { state.removeFromHome(app) },
+                            )
+                        }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

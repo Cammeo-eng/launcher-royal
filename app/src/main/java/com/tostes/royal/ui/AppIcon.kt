@@ -146,6 +146,12 @@ fun AppIcon(
                 if (shortcuts.isNotEmpty()) {
                     Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.25f)))
                 }
+                state.folders.values.firstOrNull { app.pkg in it.apps }?.let { f ->
+                    MenuItem("Tirar da pasta") {
+                        menu = false
+                        state.removeFromFolder(f.id, app.pkg)
+                    }
+                }
                 MenuItem("Editar tela inicial") {
                     menu = false
                     state.editing = true

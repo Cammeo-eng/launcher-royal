@@ -15,7 +15,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Tudo o que a interface precisa saber e fazer, num lugar só. */
-class LauncherState(private val activity: Activity, private val requestPermission: (String) -> Unit) {
+data class Folder(val id: String, val name: String, val apps: List<String>)
+
+class LauncherState(
+    private val activity: Activity,
+    private val requestPermission: (String) -> Unit,
+    requestBind: (Intent) -> Unit,
+) {
+    val widgets = WidgetsHost(activity, requestBind)
+    var widgetPickerOpen by mutableStateOf(false)
+
+    /** Página da tela inicial: 0 principal, 1 widgets. */
+    var page by mutableStateOf(0)
+    var pageRequest by mutableIntStateOf(-1)
+    var openFolderId by mutableStateOf<String?>(null)
+
     val prefs = Prefs(activity)
     val media = MediaWatcher(activity)
 
@@ -76,7 +90,7 @@ class LauncherState(private val activity: Activity, private val requestPermissio
 
     fun dockApps(): List<AppEntry> = dock.mapNotNull { appFor(resolve(it)) }.distinctBy { it.pkg }
 
-    fun homeApps(): List<AppEntry> = home.mapNotNull { appFor(it) }
+    fun homeApps(): List<AppEntry> = home.flatMap { t -> folderOf(t)?.apps ?: listOf(t) }.mapNotNull { appFor(it) }
 
     fun recentApps(max: Int): List<AppEntry> {
         val inDock = dockApps().map { it.pkg }.toSet()
@@ -84,7 +98,7 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     }
 
     fun isInDock(app: AppEntry) = dockApps().any { it.pkg == app.pkg }
-    fun isOnHome(app: AppEntry) = home.contains(app.pkg)
+    fun isOnHome(app: AppEntry) = home.contains(app.pkg) || folders.values.any { app.pkg in it.apps }
 
     // ---------- Ações ----------
 
@@ -122,9 +136,87 @@ class LauncherState(private val activity: Activity, private val requestPermissio
     }
 
     fun toggleHome(app: AppEntry) {
-        val next = if (isOnHome(app)) home - app.pkg else (home + app.pkg).take(12)
+        folders.values.firstOrNull { app.pkg in it.apps }?.let {
+            removeFromFolder(it.id, app.pkg)
+            setHome(home - app.pkg)
+            return
+        }
+        val next = if (isOnHome(app)) home - app.pkg else (home + app.pkg).take(15)
         home = next
         prefs.home = next
+    }
+
+    // ---------- Pastas ----------
+
+    var folders by mutableStateOf(loadFolders())
+        private set
+
+    private fun loadFolders(): Map<String, Folder> = try {
+        val o = org.json.JSONObject(activity.getSharedPreferences("royal", 0).getString("folders", "{}") ?: "{}")
+        o.keys().asSequence().associateWith { id ->
+            val f = o.getJSONObject(id)
+            val arr = f.getJSONArray("apps")
+            Folder(id, f.getString("name"), (0 until arr.length()).map { arr.getString(it) })
+        }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    private fun saveFolders(map: Map<String, Folder>) {
+        folders = map
+        val o = org.json.JSONObject()
+        map.values.forEach { f ->
+            o.put(f.id, org.json.JSONObject().put("name", f.name).put("apps", org.json.JSONArray(f.apps)))
+        }
+        activity.getSharedPreferences("royal", 0).edit().putString("folders", o.toString()).apply()
+    }
+
+    private fun setHome(list: List<String>) {
+        home = list
+        prefs.home = list
+    }
+
+    fun folderOf(token: String): Folder? = if (token.startsWith("folder:")) folders[token.removePrefix("folder:")] else null
+
+    /** Soltar um app em cima de outro cria uma pasta; em cima de uma pasta, entra nela. */
+    fun mergeOnHome(fromToken: String, targetToken: String) {
+        if (fromToken == targetToken || fromToken.startsWith("folder:")) return
+        val target = folderOf(targetToken)
+        if (target != null) {
+            saveFolders(folders + (target.id to target.copy(apps = target.apps + fromToken)))
+            setHome(home - fromToken)
+        } else {
+            val id = System.currentTimeMillis().toString(36)
+            val name = suggestFolderName(listOf(targetToken, fromToken))
+            saveFolders(folders + (id to Folder(id, name, listOf(targetToken, fromToken))))
+            setHome(home.map { if (it == targetToken) "folder:$id" else it } - fromToken)
+        }
+    }
+
+    private fun suggestFolderName(pkgs: List<String>): String {
+        val cols = pkgs.mapNotNull { appFor(it)?.collection }.distinct()
+        return if (cols.size == 1 && cols[0] != AppCollection.Other) cols[0].title else "Pasta"
+    }
+
+    fun renameFolder(id: String, name: String) {
+        val f = folders[id] ?: return
+        saveFolders(folders + (id to f.copy(name = name.ifBlank { "Pasta" })))
+    }
+
+    fun removeFromFolder(id: String, pkg: String) {
+        val f = folders[id] ?: return
+        val rest = f.apps - pkg
+        val token = "folder:$id"
+        val idx = home.indexOf(token)
+        if (rest.size >= 2) {
+            saveFolders(folders + (id to f.copy(apps = rest)))
+            setHome(home.toMutableList().apply { add((idx + 1).coerceIn(0, size), pkg) })
+        } else {
+            // Pasta com um app só deixa de existir
+            saveFolders(folders - id)
+            setHome(home.flatMap { if (it == token) rest + pkg else listOf(it) })
+            openFolderId = null
+        }
     }
 
     // ---------- Modo edição ----------
@@ -395,6 +487,8 @@ class LauncherState(private val activity: Activity, private val requestPermissio
 
     fun closeAll() {
         collection = AppCollection.All
+        widgetPickerOpen = false
+        openFolderId = null
         spotlightOpen = false
         edgeOpen = false
         shortcutsHelpOpen = false

@@ -27,6 +27,28 @@ class MainActivity : ComponentActivity() {
             state.resumeTick++
         }
 
+    private val bindLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            state.widgets.onBindResult(res.resultCode == RESULT_OK)
+        }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WidgetsHost.REQ_CONFIGURE) state.widgets.onConfigureResult(resultCode == RESULT_OK)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        state.widgets.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        state.widgets.stop()
+    }
+
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = reloadApps()
     }
@@ -34,7 +56,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        state = LauncherState(this) { permissionLauncher.launch(it) }
+        state = LauncherState(this, { permissionLauncher.launch(it) }, { bindLauncher.launch(it) })
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -45,7 +67,12 @@ class MainActivity : ComponentActivity() {
         }
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
 
-        reloadApps()
+        // Abre na hora com os ícones guardados; em seguida confere se algo mudou.
+        lifecycleScope.launch {
+            val cached = AppRepository.cached(this@MainActivity)
+            if (cached.isNotEmpty() && state.apps.isEmpty()) state.apps = cached
+            reloadApps()
+        }
         setContent { LauncherRoot(state) }
     }
 

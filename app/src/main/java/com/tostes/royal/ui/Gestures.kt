@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
@@ -21,6 +22,7 @@ import kotlin.math.abs
  *  toque duplo: bloquear
  */
 fun Modifier.launcherGestures(
+    enabled: () -> Boolean = { true },
     onSwipeUp: () -> Unit,
     onSwipeDown: () -> Unit,
     onEdgeRight: () -> Unit,
@@ -36,6 +38,7 @@ fun Modifier.launcherGestures(
             val down = awaitFirstDown(requireUnconsumed = false)
             val start = down.position
             var total = Offset.Zero
+            var totalRaw = Offset.Zero
             var startDistance = -1f
             var multi = false
             var pinched = false
@@ -48,23 +51,26 @@ fun Modifier.launcherGestures(
                     val d = (pressed[0].position - pressed[1].position).getDistance()
                     if (startDistance < 0f) {
                         startDistance = d
-                    } else if (!pinched && d < startDistance * 0.7f) {
+                    } else if (!pinched && d < startDistance * 0.7f && enabled()) {
                         pinched = true
                         onPinch()
                     }
                 } else if (!multi) {
                     total += pressed[0].positionChange()
+                    // Mesmo que a página deslize, o gesto da borda continua valendo.
+                    totalRaw += pressed[0].positionChangeIgnoreConsumed()
                 }
             }
-            if (!multi) {
+            if (!multi && enabled()) {
                 val dx = total.x
                 val dy = total.y
-                if (abs(dy) > abs(dx) * 1.3f) {
-                    if (dy < -threshold) onSwipeUp() else if (dy > threshold) onSwipeDown()
-                } else if (start.x < edge && dx > threshold) {
+                val rawX = totalRaw.x
+                if (start.x < edge && rawX > threshold && abs(totalRaw.y) < abs(rawX)) {
                     onEdgeRight()
-                } else if (start.x > size.width - edge && dx < -threshold) {
+                } else if (start.x > size.width - edge && rawX < -threshold && abs(totalRaw.y) < abs(rawX)) {
                     onEdgeLeft()
+                } else if (abs(dy) > abs(dx) * 1.3f) {
+                    if (dy < -threshold) onSwipeUp() else if (dy > threshold) onSwipeDown()
                 }
             }
         }

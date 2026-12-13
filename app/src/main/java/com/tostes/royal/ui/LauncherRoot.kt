@@ -18,9 +18,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -51,6 +56,7 @@ import java.util.Calendar
 
 private fun <T> curtain(ms: Int) = tween<T>(ms, easing = CurtainEasing)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LauncherRoot(state: LauncherState) {
     val accent = Color(state.accent)
@@ -105,6 +111,7 @@ fun LauncherRoot(state: LauncherState) {
                     Modifier
                         .fillMaxSize()
                         .launcherGestures(
+                            enabled = { !state.editing },
                             onSwipeUp = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 state.openDrawer()
@@ -146,11 +153,40 @@ fun LauncherRoot(state: LauncherState) {
                     val roomy = maxHeight >= 1250.dp
                     Crossfade(targetState = landscape, animationSpec = curtain(500), label = "orientation") { isLandscape ->
                         Box(Modifier.fillMaxSize()) {
-                            if (isLandscape) {
-                                HomeLandscape(state, badges, widgetHeight)
-                            } else {
-                                HomePortrait(state, badges, widgetHeight, roomy)
+                            // Páginas: tela inicial e painel de widgets (deslize para o lado)
+                            val pager = rememberPagerState(initialPage = state.page) { 2 }
+                            LaunchedEffect(pager.currentPage) { state.page = pager.currentPage }
+                            LaunchedEffect(state.pageRequest) {
+                                if (state.pageRequest >= 0) {
+                                    pager.animateScrollToPage(state.pageRequest, animationSpec = curtain(520))
+                                    state.pageRequest = -1
+                                }
                             }
+                            HorizontalPager(
+                                state = pager,
+                                modifier = Modifier.fillMaxSize(),
+                                beyondViewportPageCount = 1,
+                                key = { it },
+                            ) { page ->
+                                if (page == 0) {
+                                    if (isLandscape) {
+                                        HomeLandscape(state, badges, widgetHeight)
+                                    } else {
+                                        HomePortrait(state, badges, widgetHeight, roomy)
+                                    }
+                                } else {
+                                    WidgetBoard(state, isLandscape)
+                                }
+                            }
+                            PageDots(
+                                current = pager.currentPage,
+                                count = 2,
+                                accent = accent,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = if (isLandscape) 136.dp else 124.dp),
+                            ) { state.pageRequest = it }
                             Dock(
                                 state,
                                 isLandscape,
@@ -254,6 +290,24 @@ fun LauncherRoot(state: LauncherState) {
                     EdgePanel(state, Modifier.fillMaxHeight(0.86f))
                 }
 
+                // Pasta aberta
+                AnimatedVisibility(
+                    visible = state.openFolderId != null,
+                    enter = fadeIn(curtain(280)) + scaleIn(curtain(420), initialScale = 0.9f),
+                    exit = fadeOut(curtain(220)) + scaleOut(curtain(260), targetScale = 0.94f),
+                ) {
+                    FolderOverlay(state, badges)
+                }
+
+                // Escolher widget
+                AnimatedVisibility(
+                    visible = state.widgetPickerOpen,
+                    enter = fadeIn(curtain(300)) + slideInVertically(curtain(480)) { it / 8 },
+                    exit = fadeOut(curtain(220)) + slideOutVertically(curtain(300)) { it / 8 },
+                ) {
+                    WidgetPicker(state)
+                }
+
                 // Spotlight (modo MacBook)
                 AnimatedVisibility(
                     visible = state.spotlightOpen,
@@ -300,3 +354,27 @@ fun LauncherRoot(state: LauncherState) {
         }
     }
 }
+
+/** Pontinhos de página: o atual é um traço dourado, os outros, pontos marfim. */
+@Composable
+fun PageDots(current: Int, count: Int, accent: Color, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        modifier,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { i ->
+            val w by androidx.compose.animation.core.animateDpAsState(if (i == current) 22.dp else 7.dp, curtain(420), label = "dot")
+            Box(
+                Modifier
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
+                    .padding(4.dp)
+                    .androidxSize(w)
+                    .background(if (i == current) accent else Royal.Ivory.copy(alpha = 0.35f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+            )
+        }
+    }
+}
+
+private fun Modifier.androidxSize(w: androidx.compose.ui.unit.Dp) =
+    this.then(Modifier.height(7.dp).width(w))

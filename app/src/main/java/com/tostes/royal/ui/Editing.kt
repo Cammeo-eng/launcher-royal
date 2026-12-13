@@ -46,6 +46,9 @@ class DragState {
     var pointer by mutableStateOf(Offset.Zero)
     var grab by mutableStateOf(Offset.Zero)
 
+    /** Item sob o centro do ícone arrastado (soltar aqui cria/entra na pasta). */
+    var mergeTarget by mutableStateOf<String?>(null)
+
     fun offsetFor(key: String): Offset {
         if (dragging != key) return Offset.Zero
         val b = bounds[key] ?: return Offset.Zero
@@ -74,6 +77,7 @@ fun Modifier.reorderable(
     key: String,
     drag: DragState,
     enabled: Boolean,
+    onDrop: ((from: String, to: String) -> Unit)? = null,
     onMove: (from: String, to: String) -> Unit,
 ): Modifier = composed {
     val haptics = LocalHapticFeedback.current
@@ -81,13 +85,14 @@ fun Modifier.reorderable(
     if (enabled) {
         val offset = drag.offsetFor(key)
         val lifted = drag.dragging == key
+        val hovered = drag.mergeTarget == key && !lifted
         m = m
             .zIndex(if (lifted) 10f else 0f)
             .graphicsLayer {
                 translationX = offset.x
                 translationY = offset.y
-                scaleX = if (lifted) 1.12f else 1f
-                scaleY = if (lifted) 1.12f else 1f
+                scaleX = if (lifted) 1.12f else if (hovered) 1.18f else 1f
+                scaleY = if (lifted) 1.12f else if (hovered) 1.18f else 1f
                 alpha = if (lifted) 0.92f else 1f
             }
             .pointerInput(key) {
@@ -104,14 +109,41 @@ fun Modifier.reorderable(
                     onDrag = { change, amount ->
                         change.consume()
                         drag.pointer += amount
-                        val target = drag.bounds.entries.firstOrNull { (k, r) -> k != key && r.contains(drag.pointer) }?.key
-                        if (target != null) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onMove(key, target)
+                        val hit = drag.bounds.entries.firstOrNull { (k, r) -> k != key && r.contains(drag.pointer) }
+                        if (hit == null) {
+                            drag.mergeTarget = null
+                        } else {
+                            val r = hit.value
+                            val inner = Rect(
+                                r.left + r.width * 0.28f,
+                                r.top + r.height * 0.22f,
+                                r.right - r.width * 0.28f,
+                                r.bottom - r.height * 0.34f,
+                            )
+                            if (onDrop != null && inner.contains(drag.pointer)) {
+                                // Centro do ícone: preparar para virar pasta
+                                if (drag.mergeTarget != hit.key) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                drag.mergeTarget = hit.key
+                            } else {
+                                drag.mergeTarget = null
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onMove(key, hit.key)
+                            }
                         }
                     },
-                    onDragEnd = { drag.dragging = null },
-                    onDragCancel = { drag.dragging = null },
+                    onDragEnd = {
+                        val t = drag.mergeTarget
+                        drag.mergeTarget = null
+                        drag.dragging = null
+                        if (t != null && onDrop != null) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onDrop(key, t)
+                        }
+                    },
+                    onDragCancel = {
+                        drag.mergeTarget = null
+                        drag.dragging = null
+                    },
                 )
             }
     }
@@ -130,6 +162,7 @@ fun EditBar(state: LauncherState, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EditBarButton("Adicionar apps", false) { state.openDrawer() }
+        EditBarButton("Widgets", false) { state.widgetPickerOpen = true }
         EditBarButton("Personalizar", false) { state.editOpen = true }
         Box(
             Modifier
