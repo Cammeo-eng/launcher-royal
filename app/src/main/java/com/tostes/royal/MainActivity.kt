@@ -101,6 +101,12 @@ class MainActivity : ComponentActivity() {
         }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val down = event.action == KeyEvent.ACTION_DOWN
+
+        // Volume com o indicador do Royal (na tela inicial)
+        if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (down) state.stepVolume(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+            return true
+        }
         val cmd = event.isCtrlPressed || event.isMetaPressed
 
         // Atalhos de teclado, estilo MacBook

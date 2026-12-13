@@ -205,6 +205,54 @@ class LauncherState(private val activity: Activity, private val requestPermissio
         closeAll()
     }
 
+    // ---------- Brilho e volume (com indicador elegante) ----------
+
+    /** Indicador flutuante: "volume" ou "brilho", com o nível de 0 a 1. */
+    var hudKind by mutableStateOf<String?>(null)
+    var hudLevel by mutableStateOf(0f)
+    var hudTick by mutableIntStateOf(0)
+
+    fun showHud(kind: String, level: Float) {
+        hudKind = kind
+        hudLevel = level.coerceIn(0f, 1f)
+        hudTick++
+    }
+
+    /** Muda o brilho só desta tela, na hora, enquanto o dedo arrasta (curva perceptual). */
+    fun previewBrightness(v: Float) {
+        val lp = activity.window.attributes
+        lp.screenBrightness = (v * v).coerceIn(0.01f, 1f)
+        activity.window.attributes = lp
+    }
+
+    /** Grava o brilho no sistema ao soltar o dedo e devolve o controle ao Android. */
+    fun commitBrightness(v: Float) {
+        try {
+            val cr = activity.contentResolver
+            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (v * v * 255).toInt().coerceIn(1, 255))
+        } catch (e: Exception) {
+        }
+        if (!salonOpen) {
+            val lp = activity.window.attributes
+            lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            activity.window.attributes = lp
+        }
+    }
+
+    /** Teclas de volume: ajusta em silêncio (sem a barra do sistema) e mostra o indicador do Royal. */
+    fun stepVolume(up: Boolean) {
+        val am = activity.getSystemService(android.media.AudioManager::class.java)
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        am.adjustStreamVolume(
+            stream,
+            if (up) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+            0,
+        )
+        val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
+        showHud("volume", am.getStreamVolume(stream).toFloat() / max)
+    }
+
     // ---------- Ferramentas ----------
 
     private var torchOn = false

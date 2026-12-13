@@ -71,6 +71,7 @@ import com.tostes.royal.filete
 import com.tostes.royal.rememberBluetooth
 import com.tostes.royal.rememberNow
 import com.tostes.royal.rememberWifi
+import kotlin.math.roundToInt
 
 /** Central de notificações e controles rápidos, no estilo do Royal. */
 @Composable
@@ -219,25 +220,25 @@ private fun QuickControls(state: LauncherState, modifier: Modifier) {
                 }
             }
         }
-        SliderRow("Brilho", Icons.Sun, brightness) { v ->
+        // Brilho: a tela responde na hora (pré-visualização) e o valor só é gravado ao soltar o dedo.
+        SliderRow(
+            "Brilho",
+            Icons.Sun,
+            brightness,
+            onFinished = {
+                if (Settings.System.canWrite(context)) state.commitBrightness(brightness)
+            },
+        ) { v ->
             if (Settings.System.canWrite(context)) {
                 brightness = v
-                try {
-                    Settings.System.putInt(
-                        context.contentResolver,
-                        Settings.System.SCREEN_BRIGHTNESS_MODE,
-                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
-                    )
-                    Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 255).toInt().coerceIn(1, 255))
-                } catch (e: Exception) {
-                }
+                state.previewBrightness(v)
             } else {
                 askWriteSettings(state)
             }
         }
         SliderRow("Volume", Icons.Volume, volume) { v ->
             volume = v
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * maxVol).toInt(), 0)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * maxVol).roundToInt(), 0)
         }
         ControlGrid(state, 6, Modifier.padding(top = 6.dp))
     }
@@ -261,7 +262,7 @@ private fun readRotation(context: Context): Boolean = try {
 }
 
 private fun readBrightness(context: Context): Float = try {
-    Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+    kotlin.math.sqrt(Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f)
 } catch (e: Exception) {
     0.5f
 }
@@ -297,7 +298,13 @@ private fun Toggle(name: String, sub: String, icon: String, on: Boolean, modifie
 }
 
 @Composable
-private fun SliderRow(label: String, icon: String, value: Float, onChange: (Float) -> Unit) {
+private fun SliderRow(
+    label: String,
+    icon: String,
+    value: Float,
+    onFinished: () -> Unit = {},
+    onChange: (Float) -> Unit,
+) {
     val accent = LocalAccent.current
     Row(
         Modifier
@@ -313,6 +320,7 @@ private fun SliderRow(label: String, icon: String, value: Float, onChange: (Floa
         Slider(
             value = value,
             onValueChange = onChange,
+            onValueChangeFinished = onFinished,
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(
                 thumbColor = Royal.Ivory,
@@ -320,6 +328,7 @@ private fun SliderRow(label: String, icon: String, value: Float, onChange: (Floa
                 inactiveTrackColor = Royal.Ivory.copy(alpha = 0.16f),
             ),
         )
+        Text("${(value * 100).roundToInt()}%", style = Royal.small, modifier = Modifier.width(40.dp))
     }
 }
 

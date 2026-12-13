@@ -275,6 +275,16 @@ fun LauncherRoot(state: LauncherState) {
                     EditSheet(state, landscape)
                 }
 
+                // Indicador de volume / brilho
+                AnimatedVisibility(
+                    visible = state.hudKind != null,
+                    enter = fadeIn(curtain(220)) + scaleIn(curtain(320), initialScale = 0.92f),
+                    exit = fadeOut(curtain(380)) + scaleOut(curtain(380), targetScale = 0.96f),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 58.dp),
+                ) {
+                    LevelHud(state)
+                }
+
                 // Luz de velas, das 22h às 5h
                 CandleLight(phase == DayPhase.Night && !state.salonOpen)
 
